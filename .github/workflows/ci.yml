@@ -9,6 +9,7 @@ concurrency:
 # Fork pull requests and Dependabot runs do not receive the Tracebit secret.
 env:
   TRACEBIT_ENABLED: ${{ secrets.SECURITY_API_TOKEN != '' }}
+  MAKEFLAGS: -j4
 
 jobs:
 
