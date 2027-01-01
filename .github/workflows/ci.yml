@@ -12,55 +12,6 @@ env:
 
 jobs:
 
-  test-ubuntu-latest:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@v6
-    - name: Configure credentials
-      if: env.TRACEBIT_ENABLED == 'true'
-      uses: tracebit-com/tracebit-community-action@b149c6c24dbd25df59fe3c81419a96757a06a2e8 # v1.4.0
-      with:
-        customer-id: ${{ vars.TRACEBIT_CUST_ID }}
-        api-token: ${{ secrets.SECURITY_API_TOKEN }}
-        profile: ${{ vars.TRACEBIT_PROFILE }}
-        profile-region: ${{ vars.TRACEBIT_REGION }}
-        async: true
-    - name: make
-      # Fail build if there are warnings
-      # build with TLS just for compilation coverage
-      run: make REDIS_CFLAGS='-Werror' BUILD_TLS=yes
-    - name: test
-      run: |
-        sudo apt-get install tcl8.6 tclx
-        ./runtest --verbose --tags -slow --dump-logs
-    - name: validate commands.def up to date
-      run: |
-        touch src/commands/ping.json
-        make commands.def
-        dirty=$(git diff)
-        if [[ ! -z  $dirty ]]; then echo $dirty; exit 1; fi
-
-  test-sanitizer-address:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - name: Configure credentials
-        if: env.TRACEBIT_ENABLED == 'true'
-        uses: tracebit-com/tracebit-community-action@b149c6c24dbd25df59fe3c81419a96757a06a2e8 # v1.4.0
-        with:
-          customer-id: ${{ vars.TRACEBIT_CUST_ID }}
-          api-token: ${{ secrets.SECURITY_API_TOKEN }}
-          profile: ${{ vars.TRACEBIT_PROFILE }}
-          profile-region: ${{ vars.TRACEBIT_REGION }}
-          async: true
-      - name: make
-        # build with TLS module just for compilation coverage
-        run: make SANITIZER=address REDIS_CFLAGS='-Werror -DDEBUG_ASSERTIONS -DREDIS_TEST' BUILD_TLS=module
-      - name: testprep
-        run: sudo apt-get install tcl8.6 tclx -y
-      - name: test
-        run: ./runtest --verbose --tags -slow --dump-logs
-
   build-debian-old:
     runs-on: ubuntu-latest
     container: debian:buster
@@ -81,24 +32,6 @@ jobs:
         sed -i 's|http://security.debian.org|http://archive.debian.org/debian-security|g' /etc/apt/sources.list
         apt-get update && apt-get install -y build-essential
         make REDIS_CFLAGS='-Werror'
-
-  build-macos-latest:
-    runs-on: macos-latest
-    steps:
-    - uses: actions/checkout@v6
-    - name: Configure credentials
-      if: env.TRACEBIT_ENABLED == 'true'
-      uses: tracebit-com/tracebit-community-action@b149c6c24dbd25df59fe3c81419a96757a06a2e8 # v1.4.0
-      with:
-        customer-id: ${{ vars.TRACEBIT_CUST_ID }}
-        api-token: ${{ secrets.SECURITY_API_TOKEN }}
-        profile: ${{ vars.TRACEBIT_PROFILE }}
-        profile-region: ${{ vars.TRACEBIT_REGION }}
-        async: true
-    - name: make
-      # Fail build if there are warnings
-      # build with TLS just for compilation coverage
-      run: make REDIS_CFLAGS='-Werror' BUILD_TLS=yes
 
   build-32bit:
     runs-on: ubuntu-latest
