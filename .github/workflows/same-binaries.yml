@@ -1,0 +1,43 @@
+name: same binaries, serial vs parallel
+on:
+  push:
+    branches: [cir/same-binaries]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: tls
+            args: REDIS_CFLAGS='-Werror' BUILD_TLS=yes
+          - variant: sanitizer
+            args: SANITIZER=address REDIS_CFLAGS='-Werror -DDEBUG_ASSERTIONS -DREDIS_TEST' BUILD_TLS=module
+          - variant: libc
+            args: REDIS_CFLAGS='-Werror' MALLOC=libc
+          - variant: 32bit
+            args: REDIS_CFLAGS='-Werror' 32bit
+    env:
+      SOURCE_DATE_EPOCH: '1798761600'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - if: matrix.variant == '32bit'
+        run: sudo apt-get update && sudo apt-get install -y libc6-dev-i386 gcc-multilib
+      - name: build serially, then in parallel, and compare
+        env:
+          ARGS: ${{ matrix.args }}
+        run: |
+          outputs() { find src modules -type f \( -name 'redis-server' -o -name 'redis-cli' -o -name 'redis-benchmark' -o -name '*.so' \) | sort | xargs sha256sum; }
+          eval "make $ARGS" > serial.log 2>&1 || { tail -50 serial.log; exit 1; }
+          outputs > /tmp/serial.sha
+          git clean -xdfq
+          eval "make -j \"$(nproc)\" $ARGS" > parallel.log 2>&1 || { tail -50 parallel.log; exit 1; }
+          outputs > /tmp/parallel.sha
+          cat /tmp/serial.sha
+          echo "--- jobserver warnings:"; grep -i -c 'jobserver' parallel.log || true
+          diff /tmp/serial.sha /tmp/parallel.sha && echo "IDENTICAL: $(wc -l < /tmp/serial.sha) files"
