@@ -13,7 +13,7 @@ env:
 jobs:
 
   build-debian-old:
-    runs-on: ubuntu-latest
+    runs-on: [ci-router, 4cpu]
     container: debian:buster
     steps:
     - uses: actions/checkout@v6
@@ -34,7 +34,7 @@ jobs:
         make REDIS_CFLAGS='-Werror'
 
   build-32bit:
-    runs-on: ubuntu-latest
+    runs-on: [ci-router, 4cpu]
     steps:
     - uses: actions/checkout@v6
     - name: Configure credentials
@@ -52,7 +52,7 @@ jobs:
         make REDIS_CFLAGS='-Werror' 32bit
 
   build-libc-malloc:
-    runs-on: ubuntu-latest
+    runs-on: [ci-router, 4cpu]
     steps:
     - uses: actions/checkout@v6
     - name: Configure credentials
@@ -68,7 +68,7 @@ jobs:
       run: make REDIS_CFLAGS='-Werror' MALLOC=libc
 
   build-centos-jemalloc:
-    runs-on: ubuntu-latest
+    runs-on: [ci-router, 4cpu]
     container: quay.io/centos/centos:stream9
     steps:
     - uses: actions/checkout@v6
@@ -87,7 +87,7 @@ jobs:
         make REDIS_CFLAGS='-Werror'
 
   build-old-chain-jemalloc:
-    runs-on: ubuntu-latest
+    runs-on: [ci-router, 4cpu]
     container: ubuntu:20.04
     steps:
     - uses: actions/checkout@v6
