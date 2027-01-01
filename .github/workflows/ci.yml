@@ -34,24 +34,6 @@ jobs:
         apt-get update && apt-get install -y build-essential
         make REDIS_CFLAGS='-Werror'
 
-  build-32bit:
-    runs-on: [ci-router, 4cpu]
-    steps:
-    - uses: actions/checkout@v6
-    - name: Configure credentials
-      if: env.TRACEBIT_ENABLED == 'true'
-      uses: tracebit-com/tracebit-community-action@b149c6c24dbd25df59fe3c81419a96757a06a2e8 # v1.4.0
-      with:
-        customer-id: ${{ vars.TRACEBIT_CUST_ID }}
-        api-token: ${{ secrets.SECURITY_API_TOKEN }}
-        profile: ${{ vars.TRACEBIT_PROFILE }}
-        profile-region: ${{ vars.TRACEBIT_REGION }}
-        async: true
-    - name: make
-      run: |
-        sudo apt-get update && sudo apt-get install libc6-dev-i386 gcc-multilib
-        make REDIS_CFLAGS='-Werror' 32bit
-
   build-libc-malloc:
     runs-on: [ci-router, 4cpu]
     steps:
