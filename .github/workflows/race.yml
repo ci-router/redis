@@ -1,0 +1,41 @@
+name: set-expiry-race
+on:
+  push:
+    branches: [cir/set-expiry-race]
+permissions:
+  contents: read
+jobs:
+  race:
+    name: race ${{ matrix.n }}
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: build both ways
+        run: |
+          export SOURCE_DATE_EPOCH=1780000000
+          args=(SANITIZER=address REDIS_CFLAGS='-Werror -DDEBUG_ASSERTIONS -DREDIS_TEST' BUILD_TLS=module)
+          cp -a . /tmp/serial && cp -a . /tmp/parallel
+          (cd /tmp/serial && make "${args[@]}" >/dev/null 2>&1)
+          (cd /tmp/parallel && make -j "$(nproc)" "${args[@]}" >/dev/null 2>&1)
+          sha256sum /tmp/serial/src/redis-server /tmp/parallel/src/redis-server
+      - name: testprep
+        run: sudo apt-get install tcl8.6 tclx -y
+      - name: repeat the test
+        run: |
+          t="Active expiration works for sets in different slots of a cluster node"
+          hog() { for i in $(seq $((2 * $(nproc)))); do (while :; do :; done) & done; }
+          for load in idle loaded; do
+            if [ $load = loaded ]; then hog; fi
+            for block in 1 2; do
+              for arm in serial parallel; do
+                (cd /tmp/$arm && ./runtest --single unit/type/set-member-expire --only "$t" --loops 100 > /tmp/out.log 2>&1) || true
+                sed 's/\x1b\[[0-9;]*m//g' /tmp/out.log > /tmp/plain.log
+                echo "RESULT $load $arm ok=$(grep -c '^\[ok\]: Active expiration' /tmp/plain.log) err=$(grep -c '^\[err\]: Active expiration' /tmp/plain.log) got49=$(grep -c "Expected '4[0-9]' to be equal to '50'" /tmp/plain.log)"
+              done
+            done
+          done
+          kill $(jobs -p)
