@@ -1,0 +1,40 @@
+name: replload-race
+on:
+  push:
+    branches: [cir/replload-race]
+permissions:
+  contents: read
+jobs:
+  race:
+    name: race ${{ matrix.n }}
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - name: build both ways
+        run: |
+          export SOURCE_DATE_EPOCH=1780000000
+          args=(REDIS_CFLAGS='-Werror' BUILD_TLS=yes)
+          cp -a . /tmp/b && (cd /tmp/b && make "${args[@]}" >/dev/null 2>&1) && mv /tmp/b /tmp/serial
+          cp -a . /tmp/b && (cd /tmp/b && make -j "$(nproc)" "${args[@]}" >/dev/null 2>&1) && mv /tmp/b /tmp/parallel
+          sha256sum /tmp/serial/src/redis-server /tmp/parallel/src/redis-server
+      - name: testprep
+        run: sudo apt-get install tcl8.6 tclx -y
+      - name: repeat the test
+        run: |
+          hog() { for i in $(seq $((3 * $(nproc)))); do (while :; do :; done) & done; }
+          for load in idle loaded; do
+            if [ $load = loaded ]; then hog; fi
+            for block in 1 2; do
+              for arm in serial parallel; do
+                (cd /tmp/$arm && timeout 420 ./runtest-moduleapi --single unit/moduleapi/testrdb --loops 10 > /tmp/out.log 2>&1) || true
+                sed 's/\x1b\[[0-9;]*m//g' /tmp/out.log > /tmp/plain.log
+                echo "RESULT $load $arm ok=$(grep -c '^\[ok\]: Diskless load swapdb RedisModuleEvent_ReplAsyncLoad handling: during' /tmp/plain.log) err=$(grep -c '^\[err\]: Diskless load swapdb RedisModuleEvent_ReplAsyncLoad' /tmp/plain.log) other=$(grep '^\[err\]' /tmp/plain.log | grep -vc ReplAsyncLoad)"
+              done
+            done
+          done
+          kill $(jobs -p)
